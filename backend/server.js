@@ -13,6 +13,13 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const jwtSecret = String(process.env.JWT_SECRET || '').trim();
+
+if (!jwtSecret) {
+  console.error('[CONFIG] Falta JWT_SECRET. Configúralo como secreto antes de iniciar el backend.');
+  process.exit(1);
+}
+
 const configuredFrontendUrl = String(process.env.FRONTEND_URL || '')
   .split(',')
   .map((url) => url.trim())
