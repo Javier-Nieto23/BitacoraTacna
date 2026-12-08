@@ -1,8 +1,10 @@
 import jwt from 'jsonwebtoken';
 
-export const generateToken = (userId) => {
+export const generateToken = (user) => {
+  const payload = typeof user === 'object' ? user : { id: user };
+
   return jwt.sign(
-    { id: userId },
+    payload,
     process.env.JWT_SECRET,
     { expiresIn: '24h' }
   );

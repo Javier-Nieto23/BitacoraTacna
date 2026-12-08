@@ -3,25 +3,26 @@ export const getApiUrl = () => {
   return import.meta.env.VITE_API_URL || 'http://localhost:3000';
 };
 
+import { clearAuthSession, getAuthValue } from './authSession';
+
 export const getToken = () => {
-  return localStorage.getItem('token');
+  return getAuthValue('token');
 };
 
 export const getUsuario = () => {
-  return localStorage.getItem('usuario');
+  return getAuthValue('usuario');
 };
 
 export const setToken = (token) => {
-  localStorage.setItem('token', token);
+  sessionStorage.setItem('token', token);
 };
 
 export const setUsuario = (usuario) => {
-  localStorage.setItem('usuario', usuario);
+  sessionStorage.setItem('usuario', usuario);
 };
 
 export const clearAuth = () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('usuario');
+  clearAuthSession();
 };
 
 export const isAuthenticated = () => {

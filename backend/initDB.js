@@ -34,6 +34,14 @@ const resolveSqlFilePath = () => {
 
 const sqlFilePath = resolveSqlFilePath();
 
+const additionalMigrationStatements = [
+  `ALTER TABLE cars ADD COLUMN IF NOT EXISTS series VARCHAR(500);`,
+  `ALTER TABLE cars ADD COLUMN IF NOT EXISTS class_type VARCHAR(500);`,
+  `ALTER TABLE cars ADD COLUMN IF NOT EXISTS cylinders VARCHAR(500);`,
+  `ALTER TABLE cars ADD COLUMN IF NOT EXISTS engine_serie VARCHAR(500);`,
+  `ALTER TABLE cars ADD COLUMN IF NOT EXISTS validity VARCHAR(500);`,
+];
+
 const loadSqlStatements = () => {
   if (!fs.existsSync(sqlFilePath)) {
     throw new Error(`No se encontró el archivo SQL en ninguna de estas rutas: ${candidatePaths.join(' | ')}`);
@@ -44,10 +52,12 @@ const loadSqlStatements = () => {
     .replace(/--.*$/gm, '')
     .replace(/\/\*[\s\S]*?\*\//g, '');
 
-  return withoutComments
+  const statements = withoutComments
     .split(';')
     .map((statement) => statement.trim())
     .filter((statement) => statement.length > 0);
+
+  return [...statements, ...additionalMigrationStatements];
 };
 
 const initDatabase = async () => {

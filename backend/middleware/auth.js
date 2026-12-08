@@ -1,4 +1,5 @@
 import { verifyToken } from '../config/jwt.js';
+import { sessionIpMatches } from '../utils/sessionIp.js';
 
 export const authMiddleware = (req, res, next) => {
   try {
@@ -18,6 +19,14 @@ export const authMiddleware = (req, res, next) => {
       return res.status(401).json({
         success: false,
         message: 'Token inválido o expirado',
+      });
+    }
+
+    if (!sessionIpMatches(req, decoded.session_ip)) {
+      return res.status(401).json({
+        success: false,
+        code: 'SESSION_IP_CHANGED',
+        message: 'La sesión no es válida desde esta dirección IP. Inicia sesión nuevamente.',
       });
     }
 

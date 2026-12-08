@@ -5,23 +5,29 @@ import pool from './config/database.js';
 import authRoutes from './routes/authRoutes.js';
 import solicitudesRoutes from './routes/solicitudesRoutes.js';
 import vehiculosRoutes from './routes/vehiculosRoutes.js';
+import supportRoutes from './routes/supportRoutes.js';
+import { ensureRequestCarSchema } from './migrations/requestCar.js';
+import { ensureSupportReportsSchema } from './migrations/supportReports.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.set('trust proxy', 1);
+
 // Middleware
 app.use(cors({
   origin: ['http://localhost:5173', 'https://tudominio-frontend.vercel.app'],
   credentials: true,
 }));
-app.use(express.json());
+app.use(express.json({ limit: '12mb' }));
 
 // Rutas
 app.use('/api/auth', authRoutes);
 app.use('/api/solicitudes', solicitudesRoutes);
 app.use('/api/vehiculos', vehiculosRoutes);
+app.use('/api/support', supportRoutes);
 
 // Ruta de prueba
 app.get('/api/health', async (req, res) => {
@@ -47,8 +53,26 @@ app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Ruta no encontrada' });
 });
 
-// Iniciar servidor
-app.listen(PORT, () => {
-  console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
-  console.log(`📦 Base de datos: ${process.env.DB_HOST}:${process.env.DB_PORT}/${process.env.DB_NAME}`);
-});
+const startServer = async () => {
+  try {
+    await ensureRequestCarSchema();
+    await ensureSupportReportsSchema();
+    console.log('[DB] Esquema request_car verificado correctamente.');
+  } catch (error) {
+    console.error('[DB] No se pudo verificar request_car:', error);
+    process.exitCode = 1;
+    await pool.end();
+    return;
+  }
+
+  app.listen(PORT, () => {
+    const databaseTarget = process.env.DATABASE_URL
+      ? 'DATABASE_URL configurada'
+      : `${process.env.DB_HOST || 'N/A'}:${process.env.DB_PORT || 'N/A'}/${process.env.DB_NAME || 'N/A'}`;
+
+    console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
+    console.log(`📦 Base de datos: ${databaseTarget}`);
+  });
+};
+
+startServer();

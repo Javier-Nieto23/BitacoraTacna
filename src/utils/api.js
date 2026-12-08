@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getToken } from './helpers.js';
+import { clearAuthSession } from './authSession.js';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -29,8 +30,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('usuario');
+      clearAuthSession();
       window.location.href = '/';
     }
     return Promise.reject(error);
