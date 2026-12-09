@@ -643,7 +643,7 @@ export const obtenerSalidaDisponible = async (req, res) => {
        FROM exit_request er
        JOIN cars c ON c.id = er.id_car
        WHERE er.id_user = $1
-         AND er.start_date = CURRENT_DATE
+         AND er.departed_at IS NULL
          AND er.end_date IS NULL
        ORDER BY er.id_request DESC
        LIMIT 1`,
@@ -653,7 +653,7 @@ export const obtenerSalidaDisponible = async (req, res) => {
     if (!result.rows[0]) {
       return res.status(404).json({
         success: false,
-        message: 'No tienes una solicitud aprobada para dar salida hoy.',
+        message: 'No tienes una solicitud aprobada pendiente de salida.',
       });
     }
 
@@ -929,7 +929,7 @@ export const registrarSalidaVehiculo = async (req, res) => {
        FROM exit_request er
        WHERE er.id = $1
          AND er.id_user = $2
-         AND er.start_date = CURRENT_DATE
+         AND er.departed_at IS NULL
          AND er.end_date IS NULL
        FOR UPDATE`,
       [requestId, req.user.id]
@@ -940,7 +940,7 @@ export const registrarSalidaVehiculo = async (req, res) => {
       await connection.query('ROLLBACK');
       return res.status(404).json({
         success: false,
-        message: 'No se encontró una salida aprobada para hoy.',
+        message: 'No se encontró una salida aprobada pendiente de registro.',
       });
     }
 

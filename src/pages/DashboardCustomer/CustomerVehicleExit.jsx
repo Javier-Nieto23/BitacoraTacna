@@ -22,7 +22,9 @@ export default function CustomerVehicleExit() {
       } catch (error) {
         setMessage({
           type: 'error',
-          text: error.response?.data?.message || 'No se pudo consultar la salida.',
+          text: error.response?.status === 404
+            ? 'No tienes una solicitud aprobada pendiente de salida.'
+            : error.response?.data?.message || 'No se pudo consultar la salida.',
         });
       } finally {
         setLoading(false);
