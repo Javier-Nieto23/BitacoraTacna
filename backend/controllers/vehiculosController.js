@@ -1,10 +1,10 @@
 import pool from '../config/database.js';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {
+  deleteVehicleImage,
+  resolveVehicleImageUrl,
+  uploadVehicleImage,
+} from '../utils/r2Storage.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const VEHICLE_IMAGES_DIR = path.resolve(__dirname, '../../src/pages/images');
 const ALLOWED_IMAGE_TYPES = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -12,7 +12,7 @@ const ALLOWED_IMAGE_TYPES = {
 };
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
-const saveVehicleImage = async (dataUrl, licensePlate) => {
+const saveVehicleImage = async (dataUrl, licensePlate, brand) => {
   const match = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
   if (!match) {
     throw new Error('La imagen debe estar en formato JPG, PNG o WebP.');
@@ -25,16 +25,13 @@ const saveVehicleImage = async (dataUrl, licensePlate) => {
     throw new Error('La imagen debe pesar máximo 5 MB.');
   }
 
-  await fs.mkdir(VEHICLE_IMAGES_DIR, { recursive: true });
-  const safePlate = normalizarPlaca(licensePlate).replace(/[^A-Z0-9_-]/g, '') || 'vehiculo';
-  const filename = `${safePlate}-${Date.now()}.${extension}`;
-  const absolutePath = path.join(VEHICLE_IMAGES_DIR, filename);
-  await fs.writeFile(absolutePath, imageBuffer);
-
-  return {
-    url: `/src/pages/images/${filename}`,
-    absolutePath,
-  };
+  return uploadVehicleImage({
+    buffer: imageBuffer,
+    contentType: match[1],
+    extension,
+    licensePlate,
+    brand,
+  });
 };
 
 const normalizarPlaca = (valor) => String(valor ?? '')
@@ -71,7 +68,7 @@ export const crearVehiculo = async (req, res) => {
     const normalizedQr = qr_code ? normalizarPlaca(qr_code) : '';
 
     if (payload.image_data) {
-      savedImage = await saveVehicleImage(payload.image_data, normalizedPlate);
+      savedImage = await saveVehicleImage(payload.image_data, normalizedPlate, brand);
       image_url = savedImage.url;
     }
 
@@ -113,8 +110,10 @@ export const crearVehiculo = async (req, res) => {
   } catch (error) {
     console.error('Error creando vehículo:', error);
 
-    if (savedImage?.absolutePath) {
-      await fs.unlink(savedImage.absolutePath).catch(() => {});
+    if (savedImage?.key) {
+      await deleteVehicleImage(savedImage.key).catch((storageError) => {
+        console.error('No se pudo eliminar la imagen temporal de R2:', storageError);
+      });
     }
 
     if (error.message?.includes('imagen')) {
@@ -193,7 +192,7 @@ export const buscarVehiculoPorPlaca = async (req, res) => {
         placa: row.placa || placa,
         marca: row.brand || 'Sin marca',
         modelo: row.model || 'Sin modelo',
-        image_url: row.image_url || '',
+        image_url: await resolveVehicleImageUrl(row.image_url),
         color: 'Sin color',
         estado: row.status || 'disponible',
       },
@@ -235,17 +234,17 @@ export const listarVehiculosDisponibles = async (req, res) => {
 
     return res.json({
       success: true,
-      data: (result.rows || []).map((vehicle) => ({
+      data: await Promise.all((result.rows || []).map(async (vehicle) => ({
         id: vehicle.id,
         placa: vehicle.placa,
         marca: vehicle.brand || 'Sin marca',
         modelo: vehicle.model || 'Sin modelo',
         anio: vehicle.year || 'Sin año',
-        image_url: vehicle.image_url || '',
+        image_url: await resolveVehicleImageUrl(vehicle.image_url),
         color: 'Sin color',
         codigo_qr: vehicle.qr_code || '',
         estado: String(vehicle.status || 'disponible').trim() || 'disponible',
-      })),
+      }))),
     });
   } catch (error) {
     console.error('Error listando vehículos disponibles:', error);
