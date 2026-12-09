@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import {
   deleteVehicleImage,
+  getVehicleImageKey,
   isR2Configured,
   resolveVehicleImageUrl,
   uploadVehicleImage,
@@ -269,5 +270,182 @@ export const listarVehiculosDisponibles = async (req, res) => {
       message: 'Error al consultar vehículos disponibles',
       error: error.message,
     });
+  }
+};
+
+export const listarVehiculosAdmin = async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT c.id, c.brand, c.model, c.year, c.license_plate, c.qr_code,
+             c.image_url, c.series, c.class_type, c.cylinders, c.engine_serie,
+             c.validity, COALESCE(cs.status, 'disponible') AS status
+      FROM cars c
+      LEFT JOIN cars_status cs ON cs.id_car = c.id
+      ORDER BY c.id DESC
+    `);
+
+    const data = await Promise.all(result.rows.map(async (vehicle) => ({
+      ...vehicle,
+      image_url: await resolveVehicleImageUrl(vehicle.image_url),
+    })));
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error listando vehículos administrativos:', error);
+    return res.status(500).json({ success: false, message: 'No se pudo cargar el inventario.' });
+  }
+};
+
+export const actualizarVehiculo = async (req, res) => {
+  const id = Number(req.params.id);
+  let savedImage = null;
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: 'Identificador de vehículo inválido.' });
+  }
+
+  const connection = await pool.connect();
+  try {
+    await connection.query('BEGIN');
+    const currentResult = await connection.query(
+      'SELECT * FROM cars WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    const current = currentResult.rows[0];
+
+    if (!current) {
+      await connection.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Vehículo no encontrado.' });
+    }
+
+    const payload = req.body || {};
+    const normalizedPlate = normalizarPlaca(payload.placa || current.license_plate);
+    const brand = String(payload.brand || current.brand || '').trim();
+    const model = String(payload.model || current.model || '').trim();
+
+    if (!brand || !model || !normalizedPlate) {
+      await connection.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'Marca, modelo y placa son requeridos.' });
+    }
+
+    let imageUrl = current.image_url;
+    if (payload.image_data) {
+      if (!isR2Configured()) {
+        throw new Error('El almacenamiento R2 no está configurado.');
+      }
+      savedImage = await saveVehicleImage(payload.image_data, normalizedPlate, brand);
+      imageUrl = savedImage.url;
+    }
+
+    const result = await connection.query(
+      `UPDATE cars
+       SET brand = $1, model = $2, year = $3, license_plate = $4,
+           qr_code = $5, image_url = $6, series = $7, class_type = $8,
+           cylinders = $9, engine_serie = $10, validity = $11
+       WHERE id = $12
+       RETURNING *`,
+      [
+        brand,
+        model,
+        payload.year ? Number(payload.year) : current.year,
+        normalizedPlate,
+        normalizarPlaca(payload.qr || current.qr_code || '') || null,
+        imageUrl,
+        String(payload.series || current.series || '').trim() || null,
+        String(payload.class_type || current.class_type || '').trim() || null,
+        String(payload.cylinders || current.cylinders || '').trim() || null,
+        String(payload.engine_serie || current.engine_serie || '').trim() || null,
+        String(payload.validity || current.validity || '').trim() || null,
+        id,
+      ]
+    );
+    await connection.query('COMMIT');
+
+    if (savedImage && current.image_url) {
+      const oldKey = getVehicleImageKey(current.image_url);
+      if (oldKey) await deleteVehicleImage(oldKey).catch(() => {});
+    }
+
+    return res.json({
+      success: true,
+      message: 'Vehículo actualizado correctamente.',
+      data: {
+        ...result.rows[0],
+        image_url: await resolveVehicleImageUrl(result.rows[0].image_url),
+      },
+    });
+  } catch (error) {
+    await connection.query('ROLLBACK');
+    if (savedImage?.key) {
+      await deleteVehicleImage(savedImage.key).catch(() => {});
+    }
+    console.error('Error actualizando vehículo:', error);
+    return res.status(error.code === '23505' ? 409 : 500).json({
+      success: false,
+      message: error.code === '23505'
+        ? 'Ya existe otro vehículo con esa placa o QR.'
+        : 'No se pudo actualizar el vehículo.',
+    });
+  } finally {
+    connection.release();
+  }
+};
+
+export const eliminarVehiculo = async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: 'Identificador inválido.' });
+  }
+
+  const connection = await pool.connect();
+  try {
+    await connection.query('BEGIN');
+    const currentResult = await connection.query(
+      'SELECT id, image_url FROM cars WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    const current = currentResult.rows[0];
+    if (!current) {
+      await connection.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Vehículo no encontrado.' });
+    }
+
+    const activeResult = await connection.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM exit_request WHERE id_car = $1 AND end_date IS NULL
+       ) AS active,
+       EXISTS (
+         SELECT 1 FROM request_car WHERE id_car = $1 AND approved IN ('pendiente', 'aprobada')
+       ) AS has_pending`,
+      [id]
+    );
+
+    if (activeResult.rows[0].active || activeResult.rows[0].has_pending) {
+      await connection.query('ROLLBACK');
+      return res.status(409).json({
+        success: false,
+        message: 'No puedes eliminar un vehículo con solicitudes activas o una salida pendiente.',
+      });
+    }
+
+    await connection.query('DELETE FROM cars_status WHERE id_car = $1', [id]);
+    await connection.query('DELETE FROM cars WHERE id = $1', [id]);
+    await connection.query('COMMIT');
+
+    const key = getVehicleImageKey(current.image_url);
+    if (key) await deleteVehicleImage(key).catch(() => {});
+
+    return res.json({ success: true, message: 'Vehículo eliminado correctamente.' });
+  } catch (error) {
+    await connection.query('ROLLBACK');
+    if (error.code === '23503') {
+      return res.status(409).json({
+        success: false,
+        message: 'No se puede eliminar el vehículo porque tiene historial asociado.',
+      });
+    }
+    console.error('Error eliminando vehículo:', error);
+    return res.status(500).json({ success: false, message: 'No se pudo eliminar el vehículo.' });
+  } finally {
+    connection.release();
   }
 };

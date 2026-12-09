@@ -137,15 +137,23 @@ export const deleteVehicleImage = async (key) => {
   }));
 };
 
+export const getVehicleImageKey = (imageUrl) => {
+  const rawUrl = String(imageUrl || '').trim();
+  const prefixes = [
+    PUBLIC_URL ? `${PUBLIC_URL}/` : '',
+    ENDPOINT && BUCKET ? `${ENDPOINT}/${BUCKET}/` : '',
+  ].filter(Boolean);
+  const prefix = prefixes.find((value) => rawUrl.startsWith(value));
+  return prefix ? rawUrl.slice(prefix.length) : null;
+};
+
 export const resolveVehicleImageUrl = async (imageUrl) => {
   const rawUrl = String(imageUrl || '').trim();
   if (!rawUrl || !ENDPOINT || !BUCKET) return rawUrl;
   if (PUBLIC_URL && rawUrl.startsWith(`${PUBLIC_URL}/`)) return rawUrl;
 
-  const storagePrefix = `${ENDPOINT}/${BUCKET}/`;
-  if (!rawUrl.startsWith(storagePrefix)) return rawUrl;
-
-  const key = rawUrl.slice(storagePrefix.length);
+  const key = getVehicleImageKey(rawUrl);
+  if (!key) return rawUrl;
   return getSignedUrl(
     getClient(),
     new GetObjectCommand({ Bucket: BUCKET, Key: key }),

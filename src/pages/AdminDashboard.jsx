@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import AdminVehicleForm from './DashboardAdmin/AdminVehicleForm';
+import AdminVehicleManager from './DashboardAdmin/AdminVehicleManager';
+import AdminVehicleCatalog from './DashboardAdmin/AdminVehicleCatalog';
 import AdminSettings from './DashboardAdmin/AdminSettings';
 import AdminVehicleMonitoring from './DashboardAdmin/AdminVehicleMonitoring';
 import AdminReturnHistory from './DashboardAdmin/AdminReturnHistory';
@@ -36,6 +38,16 @@ const PANEL_COPY = {
     eyebrow: 'Catálogo de vehículos',
     title: 'Registro de vehículos',
     description: 'Completa la información del vehículo para mantener el inventario actualizado.',
+  },
+  'vehicle-manager': {
+    eyebrow: 'Gestión de inventario',
+    title: 'Administrar vehículos',
+    description: 'Actualiza los datos, imágenes y disponibilidad documental del parque vehicular.',
+  },
+  'vehicle-catalog': {
+    eyebrow: 'Inventario completo',
+    title: 'Todos los vehículos',
+    description: 'Consulta el catálogo completo de unidades registradas en el sistema.',
   },
   monitoring: {
     eyebrow: 'Control de salidas',
@@ -310,6 +322,40 @@ export default function AdminDashboard() {
                 </svg>
               </span>
               <span className="admin-nav-text">Agregar vehículo</span>
+            </button>
+
+            <button
+              type="button"
+              data-label="Administrar vehículos"
+              className={`admin-nav-item ${activePanel === 'vehicle-manager' ? 'active' : ''}`}
+              onClick={() => handlePanelChange('vehicle-manager')}
+              aria-current={activePanel === 'vehicle-manager' ? 'page' : undefined}
+            >
+              <span className="side-menu-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                  <path d="M8 3v6M16 9v6M8 15v6" />
+                </svg>
+              </span>
+              <span className="admin-nav-text">Administrar vehículos</span>
+            </button>
+
+            <button
+              type="button"
+              data-label="Todos los vehículos"
+              className={`admin-nav-item ${activePanel === 'vehicle-catalog' ? 'active' : ''}`}
+              onClick={() => handlePanelChange('vehicle-catalog')}
+              aria-current={activePanel === 'vehicle-catalog' ? 'page' : undefined}
+            >
+              <span className="side-menu-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="7" height="7" rx="1" />
+                  <rect x="14" y="4" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+              </span>
+              <span className="admin-nav-text">Todos los vehículos</span>
             </button>
 
             <button
@@ -665,6 +711,8 @@ export default function AdminDashboard() {
           )}
 
           {activePanel === 'vehicles' && <AdminVehicleForm />}
+          {activePanel === 'vehicle-manager' && <AdminVehicleManager />}
+          {activePanel === 'vehicle-catalog' && <AdminVehicleCatalog />}
           {activePanel === 'monitoring' && <AdminVehicleMonitoring />}
           {activePanel === 'history' && <AdminReturnHistory />}
           {activePanel === 'settings' && <AdminSettings />}
