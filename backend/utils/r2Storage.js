@@ -74,6 +74,61 @@ export const uploadVehicleImage = async ({
   };
 };
 
+export const uploadReturnImages = async ({
+  images,
+  brand,
+  requestId,
+  returnDate,
+}) => {
+  if (!isR2Configured()) {
+    throw new Error('El almacenamiento R2 no está configurado en el servidor.');
+  }
+
+  const brandFolder = normalizePathPart(brand, 'sin-marca');
+  const normalizedDate = String(returnDate || new Date().toISOString().slice(0, 10))
+    .replace(/[^0-9-]/g, '')
+    .slice(0, 10);
+  const requestFolder = `solicitud-${Number(requestId) || 0}(${normalizedDate})`;
+  const uploadedImages = [];
+
+  for (const [side, dataUrl] of Object.entries(images)) {
+    const match = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    if (!match) {
+      await Promise.all(uploadedImages.map((image) => deleteVehicleImage(image.key)));
+      throw new Error(`La imagen ${side} no tiene un formato válido.`);
+    }
+
+    const extension = match[1] === 'image/jpeg' ? 'jpg' : match[1].split('/')[1];
+    const key = `entrada-carros/${brandFolder}/${requestFolder}/${side}.${extension}`;
+    const buffer = Buffer.from(match[2], 'base64');
+
+    if (buffer.length > 5 * 1024 * 1024) {
+      await Promise.all(uploadedImages.map((image) => deleteVehicleImage(image.key)));
+      throw new Error(`La imagen ${side} excede el tamaño máximo de 5 MB.`);
+    }
+
+    await getClient().send(new PutObjectCommand({
+      Bucket: BUCKET,
+      Key: key,
+      Body: buffer,
+      ContentType: match[1],
+      CacheControl: 'private, max-age=0, no-store',
+    }));
+
+    uploadedImages.push({
+      side,
+      key,
+      url: PUBLIC_URL ? `${PUBLIC_URL}/${key}` : `${ENDPOINT}/${BUCKET}/${key}`,
+    });
+  }
+
+  return uploadedImages;
+};
+
+export const deleteVehicleImages = async (images) => {
+  await Promise.all((images || []).map((image) => deleteVehicleImage(image.key)));
+};
+
 export const deleteVehicleImage = async (key) => {
   if (!key) return;
   await getClient().send(new DeleteObjectCommand({

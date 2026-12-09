@@ -1,4 +1,9 @@
 import pool from '../config/database.js';
+import {
+  deleteVehicleImages,
+  resolveVehicleImageUrl,
+  uploadReturnImages,
+} from '../utils/r2Storage.js';
 
 const normalizarPlaca = (valor) => String(valor ?? '')
   .trim()
@@ -196,6 +201,7 @@ export const verificarDisponibilidadVehiculo = async (req, res) => {
 
 export const registrarDevolucionVehiculo = async (req, res) => {
   const connection = await pool.connect();
+  let uploadedImages = [];
 
   try {
     const { kilometraje_final, gasolina_restante, comentarios, fotos } = req.body;
@@ -238,7 +244,7 @@ export const registrarDevolucionVehiculo = async (req, res) => {
 
     await connection.query('BEGIN');
     const solicitudActiva = await connection.query(
-      `SELECT er.id, er.id_car, c.license_plate
+      `SELECT er.id, er.id_request, er.id_car, c.license_plate, c.brand
        FROM exit_request er
        JOIN cars c ON c.id = er.id_car
        WHERE er.id_user = $1
@@ -259,6 +265,20 @@ export const registrarDevolucionVehiculo = async (req, res) => {
     }
 
     const solicitud = solicitudActiva.rows[0];
+    uploadedImages = await uploadReturnImages({
+      images: {
+        frente: fotos.frente,
+        'lateral-izquierdo': fotos.lateral_izquierdo,
+        'lateral-derecho': fotos.lateral_derecho,
+        trasera: fotos.trasera,
+      },
+      brand: solicitud.brand,
+      requestId: solicitud.id_request,
+      returnDate: new Date().toISOString().slice(0, 10),
+    });
+    const uploadedBySide = Object.fromEntries(
+      uploadedImages.map((image) => [image.side, image.url])
+    );
 
     const entrada = await connection.query(
       `INSERT INTO entrance_request (
@@ -279,10 +299,10 @@ export const registrarDevolucionVehiculo = async (req, res) => {
         comentarios || '',
         gasolinaNumero,
         kilometrajeNumero,
-        fotos?.frente || '',
-        fotos?.lateral_izquierdo || '',
-        fotos?.lateral_derecho || '',
-        fotos?.trasera || '',
+        uploadedBySide.frente,
+        uploadedBySide['lateral-izquierdo'],
+        uploadedBySide['lateral-derecho'],
+        uploadedBySide.trasera,
       ]
     );
 
@@ -302,6 +322,9 @@ export const registrarDevolucionVehiculo = async (req, res) => {
     });
   } catch (error) {
     await connection.query('ROLLBACK');
+    await deleteVehicleImages(uploadedImages).catch((storageError) => {
+      console.error('No se pudieron eliminar las evidencias de R2:', storageError);
+    });
     console.error('Error registrando devolución del vehículo:', error);
     return res.status(500).json({
       success: false,
@@ -777,7 +800,15 @@ export const obtenerHistorialDevoluciones = async (_req, res) => {
        ORDER BY er.end_date DESC, en.id DESC`
     );
 
-    return res.json({ success: true, data: result.rows });
+    const data = await Promise.all(result.rows.map(async (row) => ({
+      ...row,
+      front_image: await resolveVehicleImageUrl(row.front_image),
+      side_left_image: await resolveVehicleImageUrl(row.side_left_image),
+      side_right_image: await resolveVehicleImageUrl(row.side_right_image),
+      back_image: await resolveVehicleImageUrl(row.back_image),
+    })));
+
+    return res.json({ success: true, data });
   } catch (error) {
     console.error('Error obteniendo historial de devoluciones:', error);
     return res.status(500).json({
