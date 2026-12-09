@@ -1,16 +1,22 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-const BUCKET = String(process.env.R2_BUCKET || '').trim();
-const RAW_ENDPOINT = String(process.env.R2_ENDPOINT || '').trim().replace(/\/+$/, '');
+const readEnvValue = (name) => String(process.env[name] || '')
+  .split(/\r?\n/, 1)[0]
+  .trim();
+
+const BUCKET = readEnvValue('R2_BUCKET').split(/[\s=]/)[0];
+const RAW_ENDPOINT = readEnvValue('R2_ENDPOINT').replace(/\/+$/, '');
 const ENDPOINT = BUCKET && RAW_ENDPOINT.endsWith(`/${BUCKET}`)
   ? RAW_ENDPOINT.slice(0, -(`/${BUCKET}`).length)
   : RAW_ENDPOINT;
 const PUBLIC_URL = String(process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
 
 const getClient = () => {
-  const accessKeyId = String(process.env.R2_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = String(process.env.R2_SECRET_ACCESS_KEY || '').trim();
+  const accessKeyId = String(process.env.R2_ACCESS_KEY_ID || process.env.R2_KEY_ID || '')
+    .split(/\r?\n/, 1)[0]
+    .trim();
+  const secretAccessKey = readEnvValue('R2_SECRET_ACCESS_KEY');
 
   if (!ENDPOINT || !BUCKET || !accessKeyId || !secretAccessKey) {
     throw new Error(
@@ -25,6 +31,13 @@ const getClient = () => {
     forcePathStyle: true,
   });
 };
+
+export const isR2Configured = () => Boolean(
+  ENDPOINT
+  && BUCKET
+  && String(process.env.R2_ACCESS_KEY_ID || process.env.R2_KEY_ID || '').split(/\r?\n/, 1)[0].trim()
+  && readEnvValue('R2_SECRET_ACCESS_KEY')
+);
 
 const normalizePathPart = (value, fallback) => String(value || '')
   .normalize('NFD')

@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import {
   deleteVehicleImage,
+  isR2Configured,
   resolveVehicleImageUrl,
   uploadVehicleImage,
 } from '../utils/r2Storage.js';
@@ -67,10 +68,22 @@ export const crearVehiculo = async (req, res) => {
     const normalizedPlate = normalizarPlaca(license_plate);
     const normalizedQr = qr_code ? normalizarPlaca(qr_code) : '';
 
-    if (payload.image_data) {
-      savedImage = await saveVehicleImage(payload.image_data, normalizedPlate, brand);
-      image_url = savedImage.url;
+    if (!payload.image_data) {
+      return res.status(400).json({
+        success: false,
+        message: 'Debes seleccionar una imagen para el vehículo.',
+      });
     }
+
+    if (!isR2Configured()) {
+      return res.status(503).json({
+        success: false,
+        message: 'El almacenamiento R2 no está configurado en el servidor.',
+      });
+    }
+
+    savedImage = await saveVehicleImage(payload.image_data, normalizedPlate, brand);
+    image_url = savedImage.url;
 
     const result = await pool.query(
       `INSERT INTO cars (
@@ -105,7 +118,10 @@ export const crearVehiculo = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: 'Vehículo registrado correctamente',
-      data: result.rows[0],
+      data: {
+        ...result.rows[0],
+        image_url: await resolveVehicleImageUrl(result.rows[0].image_url),
+      },
     });
   } catch (error) {
     console.error('Error creando vehículo:', error);

@@ -167,6 +167,7 @@ export default function AdminVehicleForm() {
                             accept="image/jpeg,image/png,image/webp"
                             onChange={handleImage}
                             className="admin-vehicle-image-input"
+                            required={!vehicleForm.image_data}
                         />
                     </div>
                 </div>
