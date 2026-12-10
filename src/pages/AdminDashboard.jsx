@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import AdminVehicleForm from './DashboardAdmin/AdminVehicleForm';
@@ -146,13 +146,19 @@ export default function AdminDashboard() {
   const [statistics, setStatistics] = useState(EMPTY_STATISTICS);
   const [statisticsLoading, setStatisticsLoading] = useState(true);
   const [statisticsMessage, setStatisticsMessage] = useState('');
+  const pendingIdsRef = useRef(new Set());
+  const refreshInProgressRef = useRef(false);
+  const [lastRequestsUpdate, setLastRequestsUpdate] = useState(null);
 
   const isAdmin = normalizeRole(getAuthValue('userRole')) === 'Admin';
   const userName = getAuthValue('usuario') || 'Administrador';
   const panelCopy = PANEL_COPY[activePanel] || PANEL_COPY.dashboard;
 
-  const loadPendingRequests = useCallback(async () => {
-    setLoading(true);
+  const loadPendingRequests = useCallback(async ({ silent = false, detectNew = false } = {}) => {
+    if (refreshInProgressRef.current) return;
+    refreshInProgressRef.current = true;
+    if (!silent) setLoading(true);
+
     try {
       const token = getAuthValue('token');
       const response = await axios.get(
@@ -160,16 +166,34 @@ export default function AdminDashboard() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      setPendingRequests(response.data?.data || []);
+      const nextRequests = response.data?.data || [];
+      const nextIds = new Set(nextRequests.map((request) => request.id));
+      const previousIds = pendingIdsRef.current;
+      const newRequests = detectNew
+        ? nextRequests.filter((request) => !previousIds.has(request.id))
+        : [];
+
+      pendingIdsRef.current = nextIds;
+      setPendingRequests(nextRequests);
+      setLastRequestsUpdate(new Date());
+
+      if (newRequests.length > 0) {
+        setRequestMessage({
+          type: 'success',
+          text: newRequests.length === 1
+            ? 'Se detectó una nueva solicitud pendiente.'
+            : `Se detectaron ${newRequests.length} nuevas solicitudes pendientes.`,
+        });
+      }
     } catch (error) {
       console.error('Error cargando solicitudes pendientes:', error);
-      setPendingRequests([]);
       setRequestMessage({
         type: 'error',
         text: error.response?.data?.message || 'No se pudieron cargar las solicitudes pendientes.',
       });
     } finally {
-      setLoading(false);
+      refreshInProgressRef.current = false;
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -202,6 +226,17 @@ export default function AdminDashboard() {
     loadPendingRequests();
     loadStatistics();
   }, [navigate, isAdmin, loadPendingRequests, loadStatistics]);
+
+  useEffect(() => {
+    if (!isAdmin || activePanel !== 'requests') return undefined;
+
+    loadPendingRequests({ detectNew: true });
+    const interval = window.setInterval(() => {
+      loadPendingRequests({ silent: true, detectNew: true });
+    }, 10000);
+
+    return () => window.clearInterval(interval);
+  }, [activePanel, isAdmin, loadPendingRequests]);
 
   const handleLogout = () => {
     clearAuthSession();
@@ -652,7 +687,19 @@ export default function AdminDashboard() {
                     La salida se crea únicamente después de aprobar.
                   </p>
                 </div>
-                <span className="admin-role-badge">{pendingRequests.length} pendientes</span>
+                <div className="admin-requests-live">
+                  <span><i aria-hidden="true" /> Actualización automática</span>
+                  <small>
+                    {lastRequestsUpdate
+                      ? `Última revisión ${lastRequestsUpdate.toLocaleTimeString('es-MX', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}`
+                      : 'Verificando solicitudes...'}
+                  </small>
+                  <b className="admin-role-badge">{pendingRequests.length} pendientes</b>
+                </div>
               </div>
 
               {requestMessage.text && (
