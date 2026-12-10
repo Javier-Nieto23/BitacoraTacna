@@ -96,6 +96,8 @@ export default function Vehicles({ embedded = false }) {
                       <img
                         src={vehicle.image_url}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         onError={(event) => {
                           event.currentTarget.hidden = true;
                           event.currentTarget.nextElementSibling?.removeAttribute('hidden');

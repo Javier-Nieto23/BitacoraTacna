@@ -171,7 +171,8 @@ CREATE TABLE IF NOT EXISTS entrance_request (
     end_mileage     REAL,
     front_image     VARCHAR(500),
     side_image      VARCHAR(500),
-    back_image      VARCHAR(500)
+    back_image      VARCHAR(500),
+    registered_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- disponibilidad de carros y a qué departamento (rol) pertenece cada uno
@@ -200,6 +201,12 @@ ALTER TABLE entrance_request
     ALTER COLUMN side_left_image TYPE TEXT,
     ALTER COLUMN side_right_image TYPE TEXT,
     ALTER COLUMN back_image TYPE TEXT;
+
+ALTER TABLE entrance_request
+    ADD COLUMN IF NOT EXISTS registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+
+CREATE UNIQUE INDEX IF NOT EXISTS entrance_request_exit_unique
+ON entrance_request (id_exit_request);
 
 UPDATE rol SET name_rol = 'Customer'
 WHERE LOWER(TRIM(name_rol)) IN ('operacion', 'cliente', 'client', 'customer');

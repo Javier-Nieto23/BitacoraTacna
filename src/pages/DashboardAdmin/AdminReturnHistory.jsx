@@ -153,7 +153,12 @@ export default function AdminReturnHistory() {
                             onClick={() => setSelectedPhoto({ src: item[photo.key], label: photo.label })}
                             aria-label={`Ampliar evidencia ${photo.label.toLowerCase()}`}
                           >
-                            <img src={item[photo.key]} alt={`Evidencia ${photo.label.toLowerCase()}`} />
+                            <img
+                              src={item[photo.key]}
+                              alt={`Evidencia ${photo.label.toLowerCase()}`}
+                              loading="lazy"
+                              decoding="async"
+                            />
                             <span>{photo.label}</span>
                             <b aria-hidden="true">⌕</b>
                           </button>

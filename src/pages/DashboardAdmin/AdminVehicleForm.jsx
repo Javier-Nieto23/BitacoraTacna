@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { getAuthValue } from '../../utils/authSession';
+import ImageProcessor from '../../utils/ImageProcessor';
 
 const EMPTY_VEHICLE = {
     brand: '',
@@ -45,29 +46,21 @@ export default function AdminVehicleForm() {
         setMessage({ type: '', text: '' });
     };
 
-    const handleImage = (event) => {
+    const handleImage = async (event) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-            setMessage({ type: 'error', text: 'Selecciona una imagen JPG, PNG o WebP.' });
-            event.target.value = '';
-            return;
-        }
-
-        if (file.size > 5 * 1024 * 1024) {
-            setMessage({ type: 'error', text: 'La imagen debe pesar máximo 5 MB.' });
-            event.target.value = '';
-            return;
-        }
-
-        const reader = new FileReader();
-        reader.onerror = () => setMessage({ type: 'error', text: 'No se pudo leer la imagen.' });
-        reader.onload = () => {
-            setVehicleForm((current) => ({ ...current, image_data: String(reader.result) }));
+        try {
+            const image = await ImageProcessor.process(file, {
+                maxDimension: 1600,
+                maxOutputBytes: 900 * 1024,
+            });
+            setVehicleForm((current) => ({ ...current, image_data: image }));
             setMessage({ type: '', text: '' });
-        };
-        reader.readAsDataURL(file);
+        } catch (error) {
+            setMessage({ type: 'error', text: error.message });
+            event.target.value = '';
+        }
     };
 
     const handleSubmit = async (event) => {
@@ -146,7 +139,7 @@ export default function AdminVehicleForm() {
                         </div>
                         {vehicleForm.image_data ? (
                             <div className="admin-vehicle-image-preview">
-                                <img src={vehicleForm.image_data} alt="Vista previa del vehículo" />
+                                <img src={vehicleForm.image_data} alt="Vista previa del vehículo" decoding="async" />
                                 <button
                                     type="button"
                                     onClick={() => setVehicleForm((current) => ({ ...current, image_data: '' }))}

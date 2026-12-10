@@ -272,9 +272,7 @@ export const registrarDevolucionVehiculo = async (req, res) => {
         'lateral-derecho': fotos.lateral_derecho,
         trasera: fotos.trasera,
       },
-      brand: solicitud.brand,
       requestId: solicitud.id_request,
-      returnDate: new Date().toISOString().slice(0, 10),
     });
     const uploadedBySide = Object.fromEntries(
       uploadedImages.map((image) => [image.side, image.url])
@@ -776,6 +774,7 @@ export const obtenerHistorialDevoluciones = async (_req, res) => {
               en.comment AS comentarios,
               en.oil AS gasolina_restante,
               en.end_mileage AS kilometraje_final,
+              en.registered_at,
               en.front_image,
               en.side_left_image,
               en.side_right_image,
@@ -797,7 +796,7 @@ export const obtenerHistorialDevoluciones = async (_req, res) => {
        JOIN exit_request er ON er.id = en.id_exit_request
        JOIN cars c ON c.id = er.id_car
        JOIN users u ON u.id = en.id_user
-       ORDER BY er.end_date DESC, en.id DESC`
+       ORDER BY en.registered_at DESC, en.id DESC`
     );
 
     const data = await Promise.all(result.rows.map(async (row) => ({

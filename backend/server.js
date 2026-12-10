@@ -43,7 +43,7 @@ app.use(cors({
   },
   credentials: true,
 }));
-app.use(express.json({ limit: '12mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 // Rutas
 app.use('/api/auth', authRoutes);

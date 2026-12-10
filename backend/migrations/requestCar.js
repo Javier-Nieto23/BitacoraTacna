@@ -123,6 +123,13 @@ export const ensureRequestCarSchema = async () => {
     await connection.query(
       'ALTER TABLE entrance_request ALTER COLUMN back_image TYPE TEXT'
     );
+    await connection.query(
+      'ALTER TABLE entrance_request ADD COLUMN IF NOT EXISTS registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP'
+    );
+    await connection.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS entrance_request_exit_unique
+      ON entrance_request (id_exit_request)
+    `);
     await connection.query('COMMIT');
   } catch (error) {
     await connection.query('ROLLBACK');

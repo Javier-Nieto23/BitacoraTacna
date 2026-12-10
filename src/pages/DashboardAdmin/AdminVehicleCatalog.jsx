@@ -81,7 +81,12 @@ export default function AdminVehicleCatalog() {
             <article className="admin-catalog-vehicle" key={vehicle.id}>
               <div className="admin-catalog-vehicle__image">
                 {vehicle.image_url ? (
-                  <img src={vehicle.image_url} alt={`${vehicle.brand} ${vehicle.model}`} />
+                  <img
+                    src={vehicle.image_url}
+                    alt={`${vehicle.brand} ${vehicle.model}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ) : (
                   <span aria-hidden="true">🚗</span>
                 )}

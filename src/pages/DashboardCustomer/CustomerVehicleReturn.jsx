@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { getAuthValue } from '../../utils/authSession';
+import ImageProcessor from '../../utils/ImageProcessor';
 
 const PHOTO_FIELDS = [
   { id: 'frente', label: 'Frente' },
@@ -8,26 +9,6 @@ const PHOTO_FIELDS = [
   { id: 'lateral_derecho', label: 'Lateral derecho' },
   { id: 'trasera', label: 'Trasera' },
 ];
-
-const compressImage = (file) => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-  reader.onload = () => {
-    const image = new Image();
-    image.onerror = () => reject(new Error('El archivo seleccionado no es una imagen válida.'));
-    image.onload = () => {
-      const maxSize = 1280;
-      const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/jpeg', 0.76));
-    };
-    image.src = reader.result;
-  };
-  reader.readAsDataURL(file);
-});
 
 export default function CustomerVehicleReturn() {
   const [vehicle, setVehicle] = useState(null);
@@ -75,7 +56,10 @@ export default function CustomerVehicleReturn() {
     setMessage({ type: '', text: '' });
 
     try {
-      const photo = await compressImage(file);
+      const photo = await ImageProcessor.process(file, {
+        maxDimension: 1280,
+        maxOutputBytes: 700 * 1024,
+      });
       setPhotos((current) => ({ ...current, [field]: photo }));
     } catch (error) {
       setMessage({ type: 'error', text: error.message });
@@ -185,7 +169,11 @@ export default function CustomerVehicleReturn() {
               <label className="customer-photo-field" key={field.id}>
                 <span>{field.label}</span>
                 {photos[field.id] ? (
-                  <img src={photos[field.id]} alt={`Evidencia ${field.label.toLowerCase()}`} />
+                  <img
+                    src={photos[field.id]}
+                    alt={`Evidencia ${field.label.toLowerCase()}`}
+                    decoding="async"
+                  />
                 ) : (
                   <div className="customer-photo-placeholder">
                     <span aria-hidden="true">📷</span>

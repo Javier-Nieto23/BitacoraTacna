@@ -1,21 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { getAuthValue } from '../../utils/authSession';
-
-const readImage = (file) => new Promise((resolve, reject) => {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file?.type)) {
-    reject(new Error('Selecciona una imagen JPG, PNG o WebP.'));
-    return;
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    reject(new Error('La imagen debe pesar máximo 5 MB.'));
-    return;
-  }
-  const reader = new FileReader();
-  reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-  reader.onload = () => resolve(String(reader.result));
-  reader.readAsDataURL(file);
-});
+import ImageProcessor from '../../utils/ImageProcessor';
 
 const fields = [
   ['brand', 'Marca'],
@@ -77,7 +63,10 @@ export default function AdminVehicleManager() {
 
   const handleImage = async (event) => {
     try {
-      const image = await readImage(event.target.files?.[0]);
+      const image = await ImageProcessor.process(event.target.files?.[0], {
+        maxDimension: 1600,
+        maxOutputBytes: 900 * 1024,
+      });
       setForm((current) => ({ ...current, image_data: image }));
     } catch (error) {
       setMessage({ type: 'error', text: error.message });
@@ -145,7 +134,12 @@ export default function AdminVehicleManager() {
             <article className="admin-managed-vehicle" key={vehicle.id}>
               <div className="admin-managed-vehicle__image">
                 {vehicle.image_url ? (
-                  <img src={vehicle.image_url} alt={`${vehicle.brand} ${vehicle.model}`} />
+                  <img
+                    src={vehicle.image_url}
+                    alt={`${vehicle.brand} ${vehicle.model}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ) : (
                   <span aria-hidden="true">🚗</span>
                 )}
@@ -209,7 +203,14 @@ export default function AdminVehicleManager() {
                   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImage} className="admin-vehicle-image-input" />
                 </label>
               </div>
-              {form.image_data && <img className="admin-vehicle-edit__preview" src={form.image_data} alt="Nueva imagen del vehículo" />}
+              {form.image_data && (
+                <img
+                  className="admin-vehicle-edit__preview"
+                  src={form.image_data}
+                  alt="Nueva imagen del vehículo"
+                  decoding="async"
+                />
+              )}
             </div>
             <div className="admin-form-actions">
               <button type="button" className="action-btn secondary-action admin-cancel-btn" onClick={() => setEditing(null)}>Cancelar</button>
