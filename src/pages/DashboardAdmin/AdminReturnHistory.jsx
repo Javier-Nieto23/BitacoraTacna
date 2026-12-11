@@ -37,12 +37,18 @@ export default function AdminReturnHistory() {
   useEffect(() => {
     if (!selectedPhoto) return undefined;
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') setSelectedPhoto(null);
     };
 
     window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
   }, [selectedPhoto]);
 
   return (
@@ -191,11 +197,16 @@ export default function AdminReturnHistory() {
           >
             ×
           </button>
-          <img
-            src={selectedPhoto.src}
-            alt={`Evidencia ${selectedPhoto.label.toLowerCase()}`}
+          <figure
+            className="admin-photo-modal__figure"
             onClick={(event) => event.stopPropagation()}
-          />
+          >
+            <img
+              src={selectedPhoto.src}
+              alt={`Evidencia ${selectedPhoto.label.toLowerCase()}`}
+            />
+            <figcaption>{selectedPhoto.label}</figcaption>
+          </figure>
         </div>
       )}
     </section>
