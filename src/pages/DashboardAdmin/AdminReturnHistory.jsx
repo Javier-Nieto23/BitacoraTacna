@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { getAuthValue } from '../../utils/authSession';
+import CenteredImageViewer from '../../components/CenteredImageViewer';
 
 const PHOTO_FIELDS = [
   { key: 'front_image', label: 'Frente' },
@@ -33,23 +34,6 @@ export default function AdminReturnHistory() {
 
     loadHistory();
   }, []);
-
-  useEffect(() => {
-    if (!selectedPhoto) return undefined;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setSelectedPhoto(null);
-    };
-
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [selectedPhoto]);
 
   return (
     <section className="admin-panel-card admin-panel-card--large admin-return-history">
@@ -181,34 +165,10 @@ export default function AdminReturnHistory() {
         </div>
       )}
 
-      {selectedPhoto && (
-        <div
-          className="admin-photo-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Evidencia: ${selectedPhoto.label}`}
-          onClick={() => setSelectedPhoto(null)}
-        >
-          <figure
-            className="admin-photo-modal__figure"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="admin-photo-modal__close"
-              onClick={() => setSelectedPhoto(null)}
-              aria-label="Cerrar imagen"
-            >
-              ×
-            </button>
-            <img
-              src={selectedPhoto.src}
-              alt={`Evidencia ${selectedPhoto.label.toLowerCase()}`}
-            />
-            <figcaption>{selectedPhoto.label}</figcaption>
-          </figure>
-        </div>
-      )}
+      <CenteredImageViewer
+        photo={selectedPhoto}
+        onClose={() => setSelectedPhoto(null)}
+      />
     </section>
   );
 }
