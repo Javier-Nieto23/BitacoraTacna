@@ -189,18 +189,18 @@ export default function AdminReturnHistory() {
           aria-label={`Evidencia: ${selectedPhoto.label}`}
           onClick={() => setSelectedPhoto(null)}
         >
-          <button
-            type="button"
-            className="admin-photo-modal__close"
-            onClick={() => setSelectedPhoto(null)}
-            aria-label="Cerrar imagen"
-          >
-            ×
-          </button>
           <figure
             className="admin-photo-modal__figure"
             onClick={(event) => event.stopPropagation()}
           >
+            <button
+              type="button"
+              className="admin-photo-modal__close"
+              onClick={() => setSelectedPhoto(null)}
+              aria-label="Cerrar imagen"
+            >
+              ×
+            </button>
             <img
               src={selectedPhoto.src}
               alt={`Evidencia ${selectedPhoto.label.toLowerCase()}`}

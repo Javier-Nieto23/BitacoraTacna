@@ -1673,7 +1673,9 @@ body {
 }
 
 .admin-photo-modal__figure {
+  position: relative;
   display: flex;
+  width: fit-content;
   max-width: 92vw;
   max-height: 88vh;
   margin: 0;
@@ -1689,6 +1691,9 @@ body {
   height: auto;
   max-width: min(1100px, 92vw);
   max-height: 82vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
   border-radius: 14px;
   object-fit: contain;
 }
@@ -1704,8 +1709,9 @@ body {
 
 .admin-photo-modal__close {
   position: absolute;
-  top: 18px;
-  right: 22px;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
   width: 42px;
   height: 42px;
   border: 0;
@@ -5604,9 +5610,6 @@ body {
 }
 
 .admin-photo-modal img {
-  padding: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(10, 5, 9, 0.5);
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
 }
 
@@ -5629,7 +5632,6 @@ body {
     height: auto;
     max-width: 100%;
     max-height: 76vh;
-    padding: 6px;
   }
 
   .admin-photo-modal__figure {
@@ -5638,8 +5640,8 @@ body {
   }
 
   .admin-photo-modal__close {
-    top: 12px;
-    right: 12px;
+    top: 8px;
+    right: 8px;
   }
 }
 
