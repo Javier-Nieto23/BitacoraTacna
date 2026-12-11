@@ -1665,8 +1665,9 @@ body {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 32px;
   background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(6px);
@@ -1675,7 +1676,7 @@ body {
 .admin-photo-modal__figure {
   position: relative;
   display: inline-flex;
-  width: fit-content;
+  width: auto;
   max-height: 88vh;
   max-width: 92vw;
   margin: 0;
@@ -1684,10 +1685,10 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  overflow: hidden;
-  border-radius: 14px;
-  background: rgba(12, 5, 10, 0.32);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.34);
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .admin-photo-modal img {
@@ -1704,8 +1705,8 @@ body {
 }
 
 .admin-photo-modal__figure figcaption {
-  width: calc(100% - 16px);
-  margin: 0 8px 7px;
+  width: 100%;
+  margin: 0;
   color: #fff;
   font-size: 0.76rem;
   font-weight: 700;
